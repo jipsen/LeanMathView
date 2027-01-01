@@ -1,0 +1,15 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {math,fragments,html,recover} from '../dist/core.js';
+import katex from 'katex';
+test('fraction and power',()=>assert.equal(math('x^2 / y'),'\\frac{{x}^{2}}{y}'));
+test('mixed vs lattice',()=>{assert.match(math('a ≤ b ⊓ c ↔ a ≤ b ∧ a ≤ c'),/text\{and\}/);assert.match(math('a ⊓ b'),/wedge/)});
+test('symbolic',()=>assert.match(math('a ∧ b','symbolic'),/\\land/));
+test('English quantifier',()=>assert.match(math('∀ x, x = x','english'),/for all/));
+test('fallback',()=>assert.equal(math('f x'),undefined));
+test('comments',()=>assert.equal(fragments('/-\n theorem x\n-/\n')[1].label,undefined));
+test('keywords',()=>{assert.equal(fragments('  intro h\n')[0].label,'  Introduce h\n');assert.equal(fragments('  intro h\n',{keywords:'lean'})[0].label,undefined)});
+test('round trip',()=>{for(const s of ['', '\uFEFFα\r\n-- </script>\n','theorem x : True := by\n  trivial'])assert.equal(recover(html(s,x=>x)),s)});
+test('source ranges',()=>{const s='α\n  x^2 = y\n';assert.equal(fragments(s).map(f=>s.slice(f.start,f.end)).join(''),s)});
+test('KaTeX integration',()=>assert.match(html('x^2 / y = z\n',x=>katex.renderToString(x,{throwOnError:true})),/class="katex"/));
+test('HTML escaping',()=>assert.match(html('-- <script>alert(1)</script>',x=>x),/&lt;script&gt;/));
