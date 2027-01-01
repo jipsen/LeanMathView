@@ -8,7 +8,7 @@
     "test": "npm run build && node --test tests/*.mjs"
   },
   "dependencies": {
-    "katex": "0.16.22"
+    "katex": "0.19.8"
   },
   "devDependencies": {
     "@types/node": "22.15.3",
