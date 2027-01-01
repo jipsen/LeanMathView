@@ -1,0 +1,11 @@
+**
+!dist/*.js
+!dist/*.cjs
+!preview.htm
+!README.md
+!LICENSE
+!node_modules/katex/package.json
+!node_modules/katex/LICENSE
+!node_modules/katex/dist/katex.js
+!node_modules/katex/dist/katex.min.css
+!node_modules/katex/dist/fonts/**

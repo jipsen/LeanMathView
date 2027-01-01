@@ -1,6 +1,6 @@
 {
   "name": "lean-math-view",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,10 +11,68 @@
     "katex": "0.16.22"
   },
   "devDependencies": {
-    "typescript": "5.8.3",
-    "@types/node": "22.15.3"
+    "@types/node": "22.15.3",
+    "@types/vscode": "1.96.0",
+    "typescript": "5.8.3"
   },
   "bin": {
     "leanmathview": "dist/cli.js"
+  },
+  "displayName": "LeanMathView",
+  "publisher": "jipsen",
+  "description": "Read Lean proofs in a live mathematical preview.",
+  "license": "Apache-2.0",
+  "repository": "https://github.com/jipsen/LeanMathView",
+  "engines": {
+    "vscode": "^1.96.0"
+  },
+  "main": "./dist/extension.cjs",
+  "contributes": {
+    "commands": [
+      {
+        "command": "leanMathView.open",
+        "title": "LeanMathView: Open Mathematical Preview"
+      }
+    ],
+    "menus": {
+      "editor/title": [
+        {
+          "command": "leanMathView.open",
+          "when": "resourceExtname == .lean"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "LeanMathView",
+      "properties": {
+        "leanMathView.logic": {
+          "type": "string",
+          "enum": [
+            "mixed",
+            "symbolic",
+            "english"
+          ],
+          "default": "mixed"
+        },
+        "leanMathView.keywords": {
+          "type": "string",
+          "enum": [
+            "math",
+            "lean"
+          ],
+          "default": "math"
+        },
+        "leanMathView.prose": {
+          "type": "boolean",
+          "default": false,
+          "description": "Describe simple typeclass assumptions."
+        },
+        "leanMathView.qed": {
+          "type": "boolean",
+          "default": false,
+          "description": "Mark inferred proof endings."
+        }
+      }
+    }
   }
 }

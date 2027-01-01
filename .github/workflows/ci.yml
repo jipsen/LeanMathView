@@ -24,3 +24,20 @@ jobs:
             curl -fsSL --retry 3 "$url/Mathlib/$mod.lean" -o "samples/${mod//\//_}.lean"
           done
           node tests/benchmark.mjs samples/*.lean
+      - name: Package VS Code preview
+        run: |
+          npx --yes @vscode/vsce@3.6.0 package -o LeanMathView.vsix
+          unzip -p LeanMathView.vsix extension/node_modules/katex/dist/katex.js > /dev/null
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LeanMathView-VSIX
+          path: LeanMathView.vsix
+      - name: Open preview in VS Code
+        run: |
+          npm install --prefix "$RUNNER_TEMP/host" @vscode/test-electron@2.5.2
+          NODE_PATH="$RUNNER_TEMP/host/node_modules" xvfb-run -a node -e '
+            require("@vscode/test-electron").runTests({
+              extensionDevelopmentPath: process.cwd(),
+              extensionTestsPath: require.resolve("./tests/smoke.cjs"),
+              launchArgs: ["--disable-extensions", "--no-sandbox", "--disable-gpu"]
+            }).catch(e=>{console.error(e);process.exit(1)})'
