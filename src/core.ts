@@ -1,5 +1,5 @@
-import { operators, atoms, keywords, classes, functions } from "./notation.js";
-export type Style = "mixed" | "symbolic" | "english";
+import { keywords, classes } from "./notation.js";
+
 export interface Options {
   logic?: Style;
   prose?: boolean;
@@ -18,109 +18,8 @@ export interface Fragment {
   qed?: boolean;
 }
 const own = (o: object, k: string) => Object.hasOwn(o, k);
-export function math(s: string, style: Style = "mixed"): string | undefined {
-  const ts = s.match(/[\p{L}\p{N}_]+(?:\.[\p{L}_]+)*|[^\s]/gu) ?? [];
-  let i = 0;
-  function expr(min = 0): string {
-    const t = ts[i++];
-    if (!t) throw Error();
-    let a: string;
-    if (t === "(") {
-      a = "\\left(" + expr() + "\\right)";
-      if (ts[i++] !== ")") throw Error();
-    } else if (t === "¬")
-      a = (style === "symbolic" ? "\\neg " : "\\text{not }") + expr(40);
-    else if (t === "∀" || t === "∃" || t === "∑" || t === "∏") {
-      const big = t === "∑" || t === "∏";
-      const vars: string[] = [];
-      while (/^[A-Za-zα-ω]$/.test(ts[i] ?? "")) vars.push(expr(100));
-      if (!vars.length || (big && vars.length !== 1)) throw Error();
-      let binder = vars.join(", ");
-      if (ts[i] === ":" || ts[i] === "∈") {
-        binder += ts[i++] === ":" ? " : " : " \\in ";
-        binder += expr(51);
-      }
-      if (ts[i++] !== ",") throw Error();
-      if (big)
-        a = (t === "∑" ? "\\sum" : "\\prod") + "_{" + binder + "} " + expr(66);
-      else {
-        const english = style === "english";
-        a =
-          (english
-            ? t === "∀"
-              ? "\\text{for all }"
-              : "\\text{there exists }"
-            : t === "∀"
-              ? "\\forall "
-              : "\\exists ") +
-          binder +
-          (english && t === "∃" ? "\\text{ such that }" : ",\\;") +
-          expr();
-      }
-    } else if (t === "deriv" && /^[a-zA-Z]$/.test(ts[i] ?? "")) {
-      a = "\\operatorname{deriv}(" + expr(100) + ")";
-      if (/^[a-zA-Z]$/.test(ts[i] ?? "")) a += "(" + expr(100) + ")";
-    } else if (own(functions, t)) {
-      const arg = expr(100);
-      a =
-        functions[t] +
-        (t === "Real.sqrt" ? "{" + arg + "}" : "\\left(" + arg + "\\right)");
-    } else if (t === "Nat.choose")
-      a = "\\binom{" + expr(100) + "}{" + expr(100) + "}";
-    else if (t === "Nat.factorial") a = "{" + expr(100) + "}!";
-    else if (t === "Finset.range")
-      a = "\\operatorname{range}(" + expr(100) + ")";
-    else if (/^[a-zA-Z][₀-₉]+$/.test(t))
-      a =
-        t[0] +
-        "_{" +
-        t.slice(1).replace(/[₀-₉]/g, (c) => String(c.charCodeAt(0) - 8320)) +
-        "}";
-    else if (own(atoms, t)) a = atoms[t];
-    else if (/^[A-Za-z]$|^\d+$/.test(t)) a = t;
-    else throw Error();
-    if (ts[i] === "'" && /^[a-zA-Z]$/.test(t)) {
-      i++;
-      a += "'";
-    }
-    if (
-      min < 100 &&
-      /^[A-Za-z]$/.test(t) &&
-      (/^[a-zA-Z0-9α-ω]$/.test(ts[i] ?? "") || ts[i] === "(")
-    ) {
-      const paren = ts[i] === "(";
-      const arg = expr(100);
-      a += paren ? arg : "(" + arg + ")";
-    }
-    while (i < ts.length) {
-      const op = ts[i];
-      if (!own(operators, op)) break;
-      const [p, tex] = operators[op];
-      if (p < min) break;
-      i++;
-      const b = expr(p + (["^", "→", "∧", "∨"].includes(op) ? 0 : 1));
-      if (op === "/") a = "\\frac{" + a + "}{" + b + "}";
-      else if (op === "^") a = "{" + a + "}^{" + b + "}";
-      else {
-        const w: Record<string, string> = { "∧": "and", "∨": "or", "↔": "iff" };
-        a +=
-          " " +
-          (style !== "symbolic" && (op !== "↔" || style === "english") && own(w, op)
-            ? "\\mathbin{\\text{" + w[op] + "}}"
-            : tex) +
-          " " +
-          b;
-      }
-    }
-    return a;
-  }
-  try {
-    const r = expr();
-    return i === ts.length ? r : undefined;
-  } catch {
-    return undefined;
-  }
-}
+import { math, simpleName, type Style } from "./math.js";
+export { math, type Style };
 export function fragments(source: string, options: Options = {}): Fragment[] {
   let names: Set<string> | undefined;
   let proofIndent = "";
@@ -227,19 +126,18 @@ export function fragments(source: string, options: Options = {}): Fragment[] {
       }
       const candidate = left.slice(split).trim();
       // A visual line break inside the same source row preserves editor offsets.
-      const gap = isProof && mathMode
-        ? (left ? "\n" : "") + proofIndent
-        : undefined;
+      const gap =
+        isProof && mathMode ? (left ? "\n" : "") + proofIndent : undefined;
       const prefix = prose(keyword(left.slice(0, split)));
-      if (split || /[=≤≥∧∨↔⊓⊔^/∀∃∈∪∩∑∏<>≠→]/.test(candidate)) {
-        const latex = math(candidate, options.logic);
-        if (latex) {
-          f.before = indent + prefix + (prefix ? " " : "");
-          f.latex = latex;
-          f.after = tail ? (gap ?? " ") + tail : "";
-          for (const token of candidate.match(identifiers) ?? []) {
-            if (simpleName(token)) names?.add(token);
-          }
+      // Let the expression parser decide. A second token allowlist here
+      // would silently exclude new notations from standalone lines.
+      const latex = math(candidate, options.logic);
+      if (latex) {
+        f.before = indent + prefix + (prefix ? " " : "");
+        f.latex = latex;
+        f.after = tail ? (gap ?? " ") + tail : "";
+        for (const token of candidate.match(identifiers) ?? []) {
+          if (simpleName(token)) names?.add(token);
         }
       }
       if (!f.latex) {
@@ -248,7 +146,8 @@ export function fragments(source: string, options: Options = {}): Fragment[] {
           (declaration || /^variable\b/.test(body)
             ? prose(keyword(left))
             : keyword(left)) +
-          (gap ?? (assignment >= 0 ? body.slice(left.length, assignment) : "")) +
+          (gap ??
+            (assignment >= 0 ? body.slice(left.length, assignment) : "")) +
           tail;
         if (label !== indent + body)
           f.label = label + line.slice(line.trimEnd().length);
@@ -301,29 +200,35 @@ export function recover(doc: string): string {
 
 // Consume entire identifiers, including qualified names, before matching atoms.
 const identifiers = /[\p{L}\p{M}\p{N}_'.!?]+|∞/gu;
-function simpleName(token: string) {
-  return own(atoms, token) || /^[A-Za-z](?:[₀-₉]+|')?$/.test(token);
-}
-
-export function renderRows(source: string, render: (latex:string)=>string, options:Options={}):string {
-  const cache = new Map<string,string>();
-  function typeset(tex:string) {
+export function renderRows(
+  source: string,
+  render: (latex: string) => string,
+  options: Options = {},
+): string {
+  const cache = new Map<string, string>();
+  function typeset(tex: string) {
     if (!cache.has(tex)) cache.set(tex, render(tex));
     return cache.get(tex)!;
   }
   return fragments(source, options)
     .map((f) => {
-      function inline(value:string) {
+      function inline(value: string) {
         if (!f.names?.size) return escapeHtml(value);
-        let result = "", start = 0;
+        let result = "",
+          start = 0;
         for (const match of value.matchAll(identifiers)) {
           const token = match[0];
           if (!f.names.has(token)) continue;
           // The article in e.g. "[L is a lattice]" is prose, not variable a.
-          if (options.prose && token === "a" && value.slice(0,match.index).endsWith(" is ")) continue;
+          if (
+            options.prose &&
+            token === "a" &&
+            value.slice(0, match.index).endsWith(" is ")
+          )
+            continue;
           const tex = math(token, options.logic);
           if (!tex) continue;
-          result += escapeHtml(value.slice(start,match.index)) + typeset(tex);
+          result += escapeHtml(value.slice(start, match.index)) + typeset(tex);
           start = match.index + token.length;
         }
         return result + escapeHtml(value.slice(start));
