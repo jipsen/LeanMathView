@@ -18,3 +18,18 @@ example (f : ℕ → ℕ) (n : ℕ) :
 example (P Q : ℕ → Prop) : ∀ x : ℕ, P x ∧ Q x → Q x ∧ P x := by
   intro x h
   exact ⟨h.2, h.1⟩
+
+example (a b : ℝ) : Set.Icc a b = Set.Icc a b := by
+  rfl
+
+example (f : ℝ → ℝ) (s : Set ℝ) : f '' s = Set.image f s := by
+  rfl
+
+example (f : ℝ → ℝ) (s : Set ℝ) : f ⁻¹' s = Set.preimage f s := by
+  rfl
+
+example (x y z : ℝ) : x / (y / z) = x / (y / z) := by
+  rfl
+
+example : (fun (x : ℝ) (y : ℝ) => max x y) = (fun x y => max x y) := by
+  rfl

@@ -1,6 +1,6 @@
 # LeanMathView
 
-Read Lean 4 proofs as mathematics in a printable, offline HTML page. This v0.2.0 development version runs locally with Node 22 and KaTeX. Lean and Mathlib are optional.
+Read Lean 4 proofs as mathematics in a printable, offline HTML page. This v0.3.0 development version runs locally with Node 22 and KaTeX. Lean and Mathlib are optional.
 
 ## VS Code live preview
 
@@ -35,7 +35,30 @@ In mathematical keyword mode, Lean’s `example` appears as **Lemma** without a 
 - Append `--prose` to display simple assumptions such as [L is a lattice].
 - Append `--qed` for optional squares at inferred proof boundaries. These are typographic marks and do not indicate successful verification.
 
-The renderer maps lines to UTF-16 source offsets. It recognizes simple declaration conclusions, isolated formulas, typed quantifiers, single-letter applications, roots, fractions, powers, indexed sums and products. Edit src/notation.ts to extend the dictionaries and rebuild with npm run build.
+## Mathematical notation in v0.3.0
+
+Both the CLI and VS Code use src/math.ts and the dictionaries in src/notation.ts. The renderer preserves UTF-16 line offsets. See tests/notation.mjs for executable examples.
+
+| Group | Example inputs |
+|---|---|
+| Greek and subscripted names | Γ₁₂, αᵢ, A_max, xₙ |
+| Negation and inverse | -x^2, x⁻¹, Inv.inv x |
+| Intervals | Set.Icc a b, Finset.Ioi a and all other open/closed endpoint combinations |
+| Rounding | Nat.floor x, Nat.ceil x, ⌊x⌋, ⌈x⌉ |
+| Extrema | min a b, Max.max a b |
+| Successor | Nat.succ n |
+| Finite types and ranges | Fin n, Finset.range n |
+| Trigonometry | Real.sin, cos, tan and the corresponding arc functions in Real |
+| Empty sets and singletons | ∅, {}, {x} |
+| Composition | f ∘ g, Function.comp f g |
+| Applications | f x y z, f (x + y) |
+| Images and preimages | f '' s, f ⁻¹' s, Set.image f s, Set.preimage f s |
+| Tuples and Cartesian products | (x, y, z), A × B |
+| Lambda expressions | fun (x : α) (y : β) => f x y |
+| Adaptive fractions | x / (y / z), x ^ (a / b) use compact inner fractions |
+| Direct sums and tensor products | ⨁ i : ι, M i, M ⊗[R] N, ⨂[R] i, M i |
+
+Applications use simple letter names with optional subscripts or primes. Tuple arguments keep their own parentheses. Interval notation does not show whether a set is finite. Natural floors and ceilings use standard brackets. The renderer does not infer types, insert implicit index sets or resolve overloaded operators. Unknown expressions fall back to Lean text.
 
 ## Scope and testing
 
@@ -47,9 +70,9 @@ CI uses Lean 4.37.1 and Mathlib v4.37.1 as the reference pair. It checks Mathlib
 
 | Mathlib v4.37.1 module | Initial renderer | Current renderer |
 |---|---:|---:|
-| Algebra.Group.Basic | 0 | 108 |
-| Analysis.Calculus.Deriv.Basic | 0 | 4 |
-| Data.Set.Basic | 0 | 95 |
-| Order.Lattice | 2 | 33 |
+| Algebra.Group.Basic | 0 | 160 |
+| Analysis.Calculus.Deriv.Basic | 0 | 7 |
+| Data.Set.Basic | 0 | 107 |
+| Order.Lattice | 2 | 36 |
 
 Apache-2.0. Generated pages embed KaTeX fonts and CSS.
