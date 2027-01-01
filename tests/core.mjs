@@ -56,7 +56,7 @@ test("inline declaration", () => {
     qed: true,
   });
   assert.equal(f.before, "Lemma ok [G is a group] (x : G) : ");
-  assert.equal(f.after, " Proof. rfl");
+  assert.equal(f.after, "\nProof. rfl");
   assert.equal(f.latex, "x = x");
   assert.ok(f.qed);
 });
@@ -69,7 +69,7 @@ test("multiline proof", () => {
   const rows = fragments("theorem t :\n  P ∧ Q := by\n  · intro h\n\nend X", {
     qed: true,
   });
-  assert.equal(rows[1].after, " Proof.");
+  assert.equal(rows[1].after, "\nProof.");
   assert.equal(rows[2].label, "  · Introduce h\n");
   assert.ok(rows[2].qed);
   assert.ok(!rows[4].qed);
@@ -117,4 +117,31 @@ test("preview keeps one row per line and escapes source", async () => {
   assert.match(rows,/class="katex"/);
   assert.match(rows,/&lt;script&gt;/);
   assert.doesNotMatch(rows,/<script/);
+});
+
+test("mixed equivalence and English iff",()=>{
+  assert.match(math("P ↔ Q"),/\\iff/);
+  assert.match(math("P ↔ Q","english"),/text\{iff\}/);
+});
+test("unnamed lemma and visual proof break retain source row",async()=>{
+  const {renderRows}=await import("../dist/core.js");
+  const s="example (x : ℝ) : x = x := by rfl";
+  const rows=renderRows(s,x=>"["+x+"]");
+  assert.match(rows,/Lemma \(\[x\] : ℝ\) : \[x = x\]\nProof\. rfl/);
+  assert.equal(rows.match(/class="line"/g).length,1);
+  assert.match(renderRows(s,x=>x,{keywords:"lean"}),/example .*:= by rfl/);
+});
+test("consistent atoms without replacing parts of names or comments",async()=>{
+  const {renderRows}=await import("../dist/core.js");
+  const s="lemma test (x h₁ : ℝ) :\n    h₁ = x := by\n  exact foo_x x h₁ A.x\n  -- x\nlemma next : True := by\n  exact x";
+  const rows=renderRows(s,x=>"["+x+"]");
+  assert.match(rows,/test \(\[x\] \[h_\{1\}\]/);
+  assert.match(rows,/By foo_x \[x\] \[h_\{1\}\] A.x/);
+  assert.match(rows,/-- x/);
+  assert.match(rows,/By x</);
+  assert.equal(recover(html(s,x=>x)),s);
+});
+test("proof line on unparsed conclusions and separate by lines",()=>{
+  assert.equal(fragments("example : Unknown x := by simp")[0].label,"Lemma : Unknown x\nProof. simp");
+  assert.equal(fragments("lemma t : P\n    := by")[1].label,"Proof.");
 });

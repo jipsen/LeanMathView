@@ -58,7 +58,7 @@ export const keywords: Record<string, string> = {
   corollary: "Corollary",
   def: "Definition",
   abbrev: "Abbreviation",
-  example: "Example",
+  example: "Lemma",
   structure: "Structure",
   class: "Class",
   instance: "Instance",

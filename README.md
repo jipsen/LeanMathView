@@ -28,7 +28,8 @@ Open example.html in a browser. Use Print to save a PDF. Choose a fresh output p
 
 After the output filename, choose the logical style and then the proof keyword style.
 
-- `mixed math` is the default. For example, `a ≤ b ⊓ c ↔ a ≤ b ∧ a ≤ c` displays as **a ≤ b ∧ c iff a ≤ b and a ≤ c**.
+- `mixed math` is the default. For example, `a ≤ b ⊓ c ↔ a ≤ b ∧ a ≤ c` displays as **a ≤ b ∧ c ⇔ a ≤ b and a ≤ c**.
+In mathematical keyword mode, Lean’s `example` appears as **Lemma** without a name. **Proof.** begins a new visual line. Simple symbols from recognized formulas are typeset in the same declaration’s binders and proof steps. Matching is lexical and skips qualified identifiers and lines with comments or strings.
 - `symbolic lean` keeps the logical symbols and Lean keywords.
 - `english math` also spells out quantifiers. Arrows remain arrows.
 - Append `--prose` to display simple assumptions such as [L is a lattice].

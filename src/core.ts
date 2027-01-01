@@ -12,6 +12,7 @@ export interface Fragment {
   source: string;
   latex?: string;
   label?: string;
+  names?: Set<string>;
   before?: string;
   after?: string;
   qed?: boolean;
@@ -104,7 +105,7 @@ export function math(s: string, style: Style = "mixed"): string | undefined {
         const w: Record<string, string> = { "∧": "and", "∨": "or", "↔": "iff" };
         a +=
           " " +
-          (style !== "symbolic" && own(w, op)
+          (style !== "symbolic" && (op !== "↔" || style === "english") && own(w, op)
             ? "\\mathbin{\\text{" + w[op] + "}}"
             : tex) +
           " " +
@@ -121,6 +122,8 @@ export function math(s: string, style: Style = "mixed"): string | undefined {
   }
 }
 export function fragments(source: string, options: Options = {}): Fragment[] {
+  let names: Set<string> | undefined;
+  let proofIndent = "";
   let declaration = false,
     proof = false;
   let last: Fragment | undefined;
@@ -162,12 +165,18 @@ export function fragments(source: string, options: Options = {}): Fragment[] {
         /^(?:(?:private|protected|noncomputable)\s+)?(?:theorem|lemma|example|corollary)\b/.test(
           body,
         );
-      if (body && !indent) {
+      if (body && !indent && !(declaration && /^:=/.test(body))) {
         if (proof && last && options.qed) last.qed = true;
         proof = false;
         declaration = false;
       }
-      if (named) declaration = true;
+      // Share the set with earlier header lines until the next declaration.
+      if (named) {
+        declaration = true;
+        names = new Set();
+        proofIndent = indent;
+      } else if (body && !indent && !declaration) names = undefined;
+      f.names = names;
       const mathMode = options.keywords !== "lean";
       const keyword = (x: string) =>
         mathMode
@@ -217,22 +226,29 @@ export function fragments(source: string, options: Options = {}): Fragment[] {
         }
       }
       const candidate = left.slice(split).trim();
+      // A visual line break inside the same source row preserves editor offsets.
+      const gap = isProof && mathMode
+        ? (left ? "\n" : "") + proofIndent
+        : undefined;
       const prefix = prose(keyword(left.slice(0, split)));
       if (split || /[=≤≥∧∨↔⊓⊔^/∀∃∈∪∩∑∏<>≠→]/.test(candidate)) {
         const latex = math(candidate, options.logic);
         if (latex) {
           f.before = indent + prefix + (prefix ? " " : "");
           f.latex = latex;
-          f.after = tail ? " " + tail : "";
+          f.after = tail ? (gap ?? " ") + tail : "";
+          for (const token of candidate.match(identifiers) ?? []) {
+            if (simpleName(token)) names?.add(token);
+          }
         }
       }
       if (!f.latex) {
         const label =
-          indent +
+          (!left && gap !== undefined ? "" : indent) +
           (declaration || /^variable\b/.test(body)
             ? prose(keyword(left))
             : keyword(left)) +
-          (assignment >= 0 ? body.slice(left.length, assignment) : "") +
+          (gap ?? (assignment >= 0 ? body.slice(left.length, assignment) : "")) +
           tail;
         if (label !== indent + body)
           f.label = label + line.slice(line.trimEnd().length);
@@ -283,19 +299,42 @@ export function recover(doc: string): string {
   );
 }
 
+// Consume entire identifiers, including qualified names, before matching atoms.
+const identifiers = /[\p{L}\p{M}\p{N}_'.!?]+|∞/gu;
+function simpleName(token: string) {
+  return own(atoms, token) || /^[A-Za-z](?:[₀-₉]+|')?$/.test(token);
+}
+
 export function renderRows(source: string, render: (latex:string)=>string, options:Options={}):string {
+  const cache = new Map<string,string>();
+  function typeset(tex:string) {
+    if (!cache.has(tex)) cache.set(tex, render(tex));
+    return cache.get(tex)!;
+  }
   return fragments(source, options)
     .map((f) => {
-      let content = escapeHtml(f.label ?? f.source);
-      if (f.latex) {
-        try {
-          content =
-            escapeHtml(f.before ?? "") +
-            render(f.latex) +
-            escapeHtml(f.after ?? "");
-        } catch {
-          /* literal fallback */
+      function inline(value:string) {
+        if (!f.names?.size) return escapeHtml(value);
+        let result = "", start = 0;
+        for (const match of value.matchAll(identifiers)) {
+          const token = match[0];
+          if (!f.names.has(token)) continue;
+          // The article in e.g. "[L is a lattice]" is prose, not variable a.
+          if (options.prose && token === "a" && value.slice(0,match.index).endsWith(" is ")) continue;
+          const tex = math(token, options.logic);
+          if (!tex) continue;
+          result += escapeHtml(value.slice(start,match.index)) + typeset(tex);
+          start = match.index + token.length;
         }
+        return result + escapeHtml(value.slice(start));
+      }
+      let content: string;
+      try {
+        content = f.latex
+          ? inline(f.before ?? "") + typeset(f.latex) + inline(f.after ?? "")
+          : inline(f.label ?? f.source);
+      } catch {
+        content = escapeHtml(f.source);
       }
       content = content.replace(/\r?\n$/, "");
       if (f.qed) content += ' <span class="qed">□</span>';
