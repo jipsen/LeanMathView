@@ -142,6 +142,6 @@ test("consistent atoms without replacing parts of names or comments",async()=>{
   assert.equal(recover(html(s,x=>x)),s);
 });
 test("proof line on unparsed conclusions and separate by lines",()=>{
-  assert.equal(fragments("example : Unknown x := by simp")[0].label,"Lemma : Unknown x\nProof. simp");
+  assert.equal(fragments("example : Unknown % x := by simp")[0].label,"Lemma : Unknown % x\nProof. simp");
   assert.equal(fragments("lemma t : P\n    := by")[1].label,"Proof.");
 });

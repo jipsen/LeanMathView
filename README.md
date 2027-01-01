@@ -1,6 +1,6 @@
 # LeanMathView
 
-Read Lean 4 proofs as mathematics in a printable, offline HTML page. This v0.3.0 development version runs locally with Node 22 and KaTeX. Lean and Mathlib are optional.
+Read Lean 4 proofs as mathematics in a printable, offline HTML page. This v0.4.0 development version runs locally with Node 22 and KaTeX. Lean and Mathlib are optional.
 
 ## VS Code live preview
 
@@ -35,9 +35,11 @@ In mathematical keyword mode, Lean’s `example` appears as **Lemma** without a 
 - Append `--prose` to display simple assumptions such as [L is a lattice].
 - Append `--qed` for optional squares at inferred proof boundaries. These are typographic marks and do not indicate successful verification.
 
-## Mathematical notation in v0.3.0
+## Mathematical notation in v0.4.0
 
-Both the CLI and VS Code use src/math.ts and the dictionaries in src/notation.ts. The renderer preserves UTF-16 line offsets. See tests/notation.mjs for executable examples.
+The CLI and extension share [LeanNotation.json](notation/LeanNotation.json). The [catalogue guide](notation/README.md) explains how to add a translation. The core and Mathlib packs provide the active vocabulary. Type-dependent rules and the Universal Algebra adapter are reserved for later work.
+
+New examples include `Membership.mem S x`, `List.length xs`, `Fin n → A`, `Nat.gcd m n`, `Matrix.transpose M`, `Subgroup.closure S`, `⨆ i, A i`, and `{x : A | P x}`. For direct checks see [tests/catalogue.mjs](tests/catalogue.mjs). Keywords and typeclass descriptions remain separate from formula notation.
 
 | Group | Example inputs |
 |---|---|
@@ -58,7 +60,7 @@ Both the CLI and VS Code use src/math.ts and the dictionaries in src/notation.ts
 | Adaptive fractions | x / (y / z), x ^ (a / b) use compact inner fractions |
 | Direct sums and tensor products | ⨁ i : ι, M i, M ⊗[R] N, ⨂[R] i, M i |
 
-Applications use simple letter names with optional subscripts or primes. Tuple arguments keep their own parentheses. Interval notation does not show whether a set is finite. Natural floors and ceilings use standard brackets. The renderer does not infer types, insert implicit index sets or resolve overloaded operators. Unknown expressions fall back to Lean text.
+Applications support named and qualified functions in formula contexts, as well as letters with subscripts or primes. Tuple arguments keep their own parentheses. Interval notation does not show whether a set is finite. Natural floors and ceilings use standard brackets. The renderer does not infer types, insert implicit index sets or resolve overloaded operators. Unknown expressions fall back to Lean text.
 
 ## Scope and testing
 
@@ -68,11 +70,11 @@ Run `node tests/benchmark.mjs path/to/file.lean ...` after building. It checks K
 
 CI uses Lean 4.37.1 and Mathlib v4.37.1 as the reference pair. It checks Mathlib's toolchain against `tests/lean-toolchain` and renders the four source files below without invoking Lean. The test pin does not change your project toolchain.
 
-| Mathlib v4.37.1 module | Initial renderer | Current renderer |
+| Mathlib v4.37.1 module | v0.3.0 | v0.4.0 |
 |---|---:|---:|
-| Algebra.Group.Basic | 0 | 160 |
-| Analysis.Calculus.Deriv.Basic | 0 | 7 |
-| Data.Set.Basic | 0 | 107 |
-| Order.Lattice | 2 | 36 |
+| Algebra.Group.Basic | 160 | 178 |
+| Analysis.Calculus.Deriv.Basic | 7 | 98 |
+| Data.Set.Basic | 107 | 212 |
+| Order.Lattice | 36 | 56 |
 
 Apache-2.0. Generated pages embed KaTeX fonts and CSS.

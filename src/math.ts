@@ -1,5 +1,6 @@
-import { operators, atoms, functions } from "./notation.js";
-export type Style = "mixed" | "symbolic" | "english";
+import { catalogue, format, variant, type Style } from "./catalogue.js";
+export type { Style };
+const { atoms, operators, calls } = catalogue;
 const own = (o: object, k: string) => Object.hasOwn(o, k);
 const subs = "₀₁₂₃₄₅₆₇₈₉ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ";
 const plain = "0123456789aehijklmnoprstuvx";
@@ -25,9 +26,15 @@ export function simpleName(t: string) {
 }
 // Reduce fractions inside other fractions and in superscripts.
 const smaller = (x: string) => x.replaceAll("\\frac{", "\\tfrac{");
-export function math(s: string, style: Style = "mixed"): string | undefined {
+export function math(
+  s: string,
+  style: Style = "mixed",
+  allowNames = false,
+): string | undefined {
   const ts: string[] =
-    s.match(/=>|⁻¹'|''|⁻¹|[\p{L}\p{Nd}₀-₉_]+(?:\.[\p{L}_]+)*'*|[^\s]/gu) ?? [];
+    s.match(
+      /=>|::|\+\+|\/\/|⁻¹'|''|⁻¹|[\p{L}\p{Nd}₀-₉_]+(?:\.[\p{L}_][\p{L}\p{Nd}_]*)*'*|[^\s]/gu,
+    ) ?? [];
   let i = 0;
   function eat(t: string) {
     if (ts[i] !== t) return false;
@@ -40,20 +47,64 @@ export function math(s: string, style: Style = "mixed"): string | undefined {
   function argument() {
     return expr(100);
   }
+
+  const use = (id: string, ...args: string[]) => format(id, args, style);
+  // Bare multi-letter names are safe only inside known formula contexts.
+  function generic(t: string) {
+    return (
+      !!t &&
+      !/^(then|else|by|with|where|let|in|match|if|fun|do|have|show|ld|rd)$/.test(
+        t,
+      ) &&
+      (allowNames ||
+        (i === 1 && operators.has(ts[1])) ||
+        /^[A-Z]\w*\./.test(t) ||
+        i > 1 ||
+        (i === 1 && simpleName(ts[0]))) &&
+      /^[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)*'*$/.test(t)
+    );
+  }
   function startsArg(t: string) {
-    return !!t && (simpleName(t) || /^\d+$/.test(t) || t === "(" || t === "{");
+    return (
+      !!t &&
+      (simpleName(t) || generic(t) || /^\d+$/.test(t) || t === "(" || t === "{")
+    );
+  }
+  function apply(name: string, min: number) {
+    if (min >= 100) return name;
+    const args: string[] = [];
+    while (startsArg(ts[i])) args.push(argument());
+    if (args.length === 1 && args[0] === "()")
+      return use("basic.unitApp", name);
+    if (
+      args.length === 1 &&
+      args[0].startsWith("\\left(") &&
+      !args[0].includes(",")
+    )
+      return name + args[0];
+    return args.length ? use("node.application", name, args.join(", ")) : name;
   }
   function expr(min = 0): string {
     const t = ts[i++];
     if (!t) throw Error();
     let a: string;
-    const interval = /^(?:Set|Finset)\.I(cc|co|oc|oo|ic|io|ci|oi)$/.exec(t);
-    if (t === "(" && eat(")")) a = "()";
+    const call = calls.get(t);
+    if (t === "ULift" && eat(".") && eat("{")) {
+      const level = argument();
+      need("}");
+      a = use("basic.lift", level, argument());
+    } else if (t === "Sigma" && eat("fun")) {
+      const x = argument();
+      need(":");
+      const type = expr();
+      if (!eat("=>")) need("↦");
+      a = use("basic.sigma", x, type, expr());
+    } else if (t === "(" && eat(")")) a = "()";
     else if (t === "(") {
       const parts = [expr()];
       while (eat(",")) parts.push(expr());
       need(")");
-      a = "\\left(" + parts.join(", ") + "\\right)";
+      a = apply("\\left(" + parts.join(", ") + "\\right)", min);
     } else if (t === "fun" || (t === "λ" && ts.includes("↦", i))) {
       const groups: string[] = [];
       do {
@@ -66,64 +117,71 @@ export function math(s: string, style: Style = "mixed"): string | undefined {
         groups.push(vars.join(", ") + type);
       } while (ts[i] === "(");
       if (!eat("=>")) need("↦");
-      a = "(" + groups.join(", ") + ") \\mapsto " + expr();
+      a = variant("node.lambda", "grouped", groups.join(", "), expr());
     } else if (t === "-") a = "-" + expr(75);
-    else if (t === "{") {
-      if (eat("}")) a = "\\varnothing";
+    else if (t === "⟨") {
+      const parts = [expr()];
+      while (eat(",")) parts.push(expr());
+      need("⟩");
+      a =
+        parts.length === 2
+          ? use("basic.angles", ...parts)
+          : "\\langle " + parts.join(", ") + "\\rangle";
+    } else if (t === "if") {
+      const p = expr();
+      need("then");
+      const x = expr();
+      need("else");
+      a = use("basic.ite", p, x, expr());
+    } else if (t === "{") {
+      if (eat("}")) a = atoms["∅"];
       else {
-        a = "\\left\\{" + expr() + "\\right\\}";
+        const x = expr();
+        if (eat(":")) {
+          const type = expr(),
+            subtype = eat("//");
+          if (!subtype) need("|");
+          a = use(
+            subtype ? "node.subtype" : "node.setBuilder",
+            x,
+            type,
+            expr(),
+          );
+        } else if (eat("|")) a = "\\{" + x + "\\mid " + expr() + "\\}";
+        else a = use("basic.singleton", x);
         need("}");
       }
-    } else if (interval) {
-      const [l, r] = interval[1];
-      const lo = l === "i" ? "-\\infty" : argument();
-      const hi = r === "i" ? "\\infty" : argument();
-      a = (l === "c" ? "[" : "(") + lo + ", " + hi + (r === "c" ? "]" : ")");
-    } else if (["Nat.floor", "Nat.ceil", "⌊", "⌈"].includes(t)) {
-      const floor = t === "Nat.floor" || t === "⌊";
-      const x = t.length === 1 ? expr() : argument();
-      if (t.length === 1) {
-        need(floor ? "⌋" : "⌉");
-        eat("₊");
-      }
-      a = floor
-        ? "\\left\\lfloor " + x + "\\right\\rfloor"
-        : "\\left\\lceil " + x + "\\right\\rceil";
-    } else if (["min", "max", "Min.min", "Max.max"].includes(t)) {
-      a = "\\" + t.slice(-3) + "(" + argument() + ", " + argument() + ")";
-    } else if (t === "Nat.succ") a = "(" + argument() + " + 1)";
-    else if (t === "Inv.inv") a = "{" + argument() + "}^{-1}";
-    else if (t === "Singleton.singleton")
-      a = "\\left\\{" + argument() + "\\right\\}";
-    else if (t === "Prod" || t === "Prod.mk") {
-      const x = argument(),
-        y = argument();
-      a =
-        t === "Prod"
-          ? "(" + x + " \\times " + y + ")"
-          : "(" + x + ", " + y + ")";
-    } else if (t === "Fin") a = "\\mathbb{N}_{< " + argument() + "}";
-    else if (t === "Set.image" || t === "Set.preimage") {
-      a =
-        argument() +
-        (t === "Set.preimage" ? "^{-1}" : "") +
-        "\\left[" +
-        argument() +
-        "\\right]";
-    } else if (t === "Function.comp")
-      a = "(" + argument() + " \\circ " + argument() + ")";
-    else if (t === "TensorProduct") {
-      const ring = argument();
-      a = "(" + argument() + " \\otimes_{" + ring + "} " + argument() + ")";
-    } else if (t === "DirectSum" || t === "PiTensorProduct") {
-      const index = argument(),
-        family = argument();
-      a =
-        (t === "DirectSum" ? "\\bigoplus" : "\\bigotimes") +
-        "_{" +
-        index +
-        "} " +
-        family;
+    } else if (t === "⌊" || t === "⌈") {
+      const x = expr();
+      need(t === "⌊" ? "⌋" : "⌉");
+      eat("₊");
+      a = use(t === "⌊" ? "basic.floor" : "basic.ceil", x);
+    } else if (
+      t === "⨆" ||
+      t === "⨅" ||
+      ((t === "iSup" || t === "iInf") && ts[i] === "fun")
+    ) {
+      const lambda = eat("fun");
+      const v = argument();
+      if (lambda) {
+        if (!eat("=>")) need("↦");
+      } else need(",");
+      a = use(
+        t === "⨆" || t === "iSup" ? "node.iSup" : "node.iInf",
+        v,
+        expr(lambda ? 0 : 66),
+      );
+    } else if (t === "Finset.sum" || t === "Finset.prod") {
+      const set = argument(),
+        f = argument();
+      let v = "i";
+      while (ts.includes(v)) v += "'";
+      a = use(
+        t === "Finset.sum" ? "node.sum" : "node.product",
+        v,
+        set,
+        f + "(" + v + ")",
+      );
     } else if (t === "⨁" || t === "⨂") {
       const ring = t === "⨂" && eat("[") ? expr() : "";
       if (ring) need("]");
@@ -132,17 +190,46 @@ export function math(s: string, style: Style = "mixed"): string | undefined {
         ty = eat(":") ? expr() : "";
       if (grouped) need(")");
       need(",");
-      a =
-        (t === "⨁" ? "\\bigoplus" : "\\bigotimes") +
-        "_{" +
-        (ring ? ring + ", " : "") +
-        v +
-        (ty ? "\\in " + ty : "") +
-        "} " +
-        expr(66);
-    } else if (t === "¬")
-      a = (style === "symbolic" ? "\\neg " : "\\text{not }") + expr(40);
-    else if (t === "∀" || t === "∃" || t === "∑" || t === "∏") {
+      a = variant(
+        t === "⨁" ? "node.directSum" : "node.tensorProduct",
+        "binder",
+        (ring ? ring + ", " : "") + v + (ty ? "\\in " + ty : ""),
+        expr(66),
+      );
+    } else if (t === "¬" || t === "Not") {
+      // Collapse only a complete parenthesized comparison.
+      // Inspect operator depth before parsing, so a failed match never
+      // recursively reparses both sides of a nested negation.
+      let depth = 0,
+        relation = "";
+      if (ts[i] === "(")
+        for (let k = i; k < ts.length; k++) {
+          const token = ts[k];
+          if (token === "(") depth++;
+          if (token === ")" && --depth === 0) break;
+          if (depth !== 1) continue;
+          if (["⟨", "{", "fun", "∀", "∃", "if", "¬", "Not"].includes(token)) {
+            relation = "";
+            break;
+          }
+          const prec = operators.get(token)?.precedence;
+          if (prec !== undefined && prec <= 50) {
+            if (relation || !catalogue.rules.has("neg." + token)) {
+              relation = "";
+              break;
+            }
+            relation = token;
+          }
+        }
+      if (relation) {
+        need("(");
+        const lhs = expr(51);
+        need(relation);
+        const rhs = expr(51);
+        need(")");
+        a = use("neg." + relation, lhs, rhs);
+      } else a = use("basic.not", expr(t === "Not" ? 100 : 40));
+    } else if (t === "∀" || t === "∃" || t === "∑" || t === "∏") {
       const big = t === "∑" || t === "∏";
       const vars: string[] = [];
       while (ts[i] && simpleName(ts[i])) vars.push(expr(100));
@@ -153,84 +240,76 @@ export function math(s: string, style: Style = "mixed"): string | undefined {
         binder += expr(51);
       }
       if (ts[i++] !== ",") throw Error();
-      if (big)
-        a = (t === "∑" ? "\\sum" : "\\prod") + "_{" + binder + "} " + expr(66);
-      else {
-        const english = style === "english";
-        a =
-          (english
-            ? t === "∀"
-              ? "\\text{for all }"
-              : "\\text{there exists }"
+      const node =
+        t === "∑"
+          ? "sum"
+          : t === "∏"
+            ? "product"
             : t === "∀"
-              ? "\\forall "
-              : "\\exists ") +
-          binder +
-          (english && t === "∃" ? "\\text{ such that }" : ",\\;") +
-          expr();
-      }
-    } else if (t === "deriv" && /^[a-zA-Z]$/.test(ts[i] ?? "")) {
-      a = "\\operatorname{deriv}(" + expr(100) + ")";
-      if (/^[a-zA-Z]$/.test(ts[i] ?? "")) a += "(" + expr(100) + ")";
-    } else if (own(functions, t)) {
-      const arg = expr(100);
-      a =
-        functions[t] +
-        (t === "Real.sqrt" ? "{" + arg + "}" : "\\left(" + arg + "\\right)");
-    } else if (t === "Nat.choose")
-      a = "\\binom{" + expr(100) + "}{" + expr(100) + "}";
-    else if (t === "Nat.factorial") a = "{" + expr(100) + "}!";
-    else if (t === "Finset.range") a = "[0, " + argument() + ")";
-    else if (/^\d+$/.test(t)) a = t;
+              ? "forall"
+              : "exists";
+      a = variant(
+        "node." + node,
+        !big && style === "english" ? "english" : "binder",
+        binder,
+        expr(big ? 66 : 0),
+      );
+    } else if (t === "deriv" && ts[i] && !startsArg(ts[i + 1])) {
+      a = "\\operatorname{deriv}(" + argument() + ")";
+    } else if (t === "Sigma" || t === "ULift") throw Error();
+    else if (call && !(own(atoms, t) && !startsArg(ts[i]))) {
+      const args: string[] = [];
+      for (const slot of call.order) args[slot - 1] = argument();
+      a = use(call.rule.id, ...args);
+      if (t === "Fin" && min <= 25 && eat("→")) {
+        const start = i,
+          body = expr(25);
+        a = use(
+          "basic.powerType",
+          args[0],
+          i === start + 1 ? body : "(" + body + ")",
+        );
+      } else if (call.rule.id.startsWith("op.") || t === "TensorProduct")
+        a = "(" + a + ")";
+    } else if (/^\d+$/.test(t)) a = t;
     else {
-      const name = symbol(t);
+      const name =
+        symbol(t) ??
+        (generic(t)
+          ? use("node.constant", t.replaceAll("_", "\\_"))
+          : undefined);
       if (!name) throw Error();
-      a = name;
-      if (min < 100) {
-        const args: string[] = [];
-        while (startsArg(ts[i])) args.push(argument());
-        if (
-          args.length === 1 &&
-          args[0].startsWith("\\left(") &&
-          !args[0].includes(",")
-        )
-          a += args[0];
-        else if (args.length) a += "(" + args.join(", ") + ")";
-      }
+      a = apply(name, min);
     }
     while (i < ts.length) {
       if (min <= 95 && eat("⁻¹")) {
-        a = "{" + a + "}^{-1}";
+        a = use("basic.inverse", a);
         continue;
       }
       if (min <= 90 && (ts[i] === "''" || ts[i] === "⁻¹'")) {
         const pre = ts[i++] === "⁻¹'";
-        a += (pre ? "^{-1}" : "") + "\\left[" + expr(91) + "\\right]";
+        a = use(pre ? "basic.preimage" : "basic.image", a, expr(91));
         continue;
       }
       const op = ts[i];
-      if (!own(operators, op)) break;
-      const [p, tex] = operators[op];
-      if (p < min) break;
+      if (op === "." && ["1", "2"].includes(ts[i + 1])) {
+        i += 2;
+        a = use(ts[i - 1] === "1" ? "basic.fst" : "basic.snd", a);
+        continue;
+      }
+      const rule = operators.get(op);
+      if (!rule || rule.precedence! < min) break;
       i++;
       const ring = op === "⊗" && eat("[") ? expr() : "";
       if (ring) need("]");
-      const b = expr(p + (["∘", "×", "^", "→", "∧", "∨"].includes(op) ? 0 : 1));
-      if (ring) a += " \\otimes_{" + ring + "} " + b;
-      else if (op === "/") a = "\\frac{" + smaller(a) + "}{" + smaller(b) + "}";
-      else if (op === "^") a = "{" + a + "}^{" + smaller(b) + "}";
-      else {
-        const w: Record<string, string> = { "∧": "and", "∨": "or", "↔": "iff" };
-        a +=
-          " " +
-          (style !== "symbolic" &&
-          (op !== "↔" || style === "english") &&
-          own(w, op)
-            ? "\\mathbin{\\text{" + w[op] + "}}"
-            : tex) +
-          " " +
-          b;
-      }
+      const b = expr(rule.precedence! + (rule.assoc === "right" ? 0 : 1));
+      if (ring) a = use("basic.tensor", ring, a, b);
+      else
+        a = use(
+          rule.id,
+          op === "/" ? smaller(a) : a,
+          op === "/" || op === "^" ? smaller(b) : b,
+        );
     }
     return a;
   }
