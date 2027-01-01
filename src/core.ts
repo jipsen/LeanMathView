@@ -259,7 +259,32 @@ export function html(
   options: Options = {},
   css = "",
 ): string {
-  const rows = fragments(source, options)
+  const rows = renderRows(source, render, options);
+  const encoded = Array.from(new TextEncoder().encode(source), (x) =>
+    x.toString(16).padStart(2, "0"),
+  ).join("");
+  return (
+    '<!doctype html><html lang="en"><meta charset="utf-8"><title>LeanMathView</title><style>' +
+    css +
+    "\nbody{max-width:68rem;margin:3rem auto;padding:1rem;color:#20283b;font:18px Georgia,serif}.line{white-space:pre-wrap;min-height:1.25em;line-height:1.8;tab-size:4;break-inside:avoid}.line:hover{background:#edf6f5}.qed{float:right}.katex{font-size:1.06em}</style><main>" +
+    rows +
+    '</main><script type="application/octet-stream" id="lean-source">' +
+    encoded +
+    "</script></html>"
+  );
+}
+export function recover(doc: string): string {
+  const m = doc.match(
+    /<script type="application\/octet-stream" id="lean-source">([0-9a-f]*)<\/script>/,
+  );
+  if (!m || m[1].length % 2) throw Error("Invalid source payload");
+  return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
+    Uint8Array.from(m[1].match(/../g) ?? [], (x) => parseInt(x, 16)),
+  );
+}
+
+export function renderRows(source: string, render: (latex:string)=>string, options:Options={}):string {
+  return fragments(source, options)
     .map((f) => {
       let content = escapeHtml(f.label ?? f.source);
       if (f.latex) {
@@ -285,25 +310,4 @@ export function html(
       );
     })
     .join("\n");
-  const encoded = Array.from(new TextEncoder().encode(source), (x) =>
-    x.toString(16).padStart(2, "0"),
-  ).join("");
-  return (
-    '<!doctype html><html lang="en"><meta charset="utf-8"><title>LeanMathView</title><style>' +
-    css +
-    "\nbody{max-width:68rem;margin:3rem auto;padding:1rem;color:#20283b;font:18px Georgia,serif}.line{white-space:pre-wrap;min-height:1.25em;line-height:1.8;tab-size:4;break-inside:avoid}.line:hover{background:#edf6f5}.qed{float:right}.katex{font-size:1.06em}</style><main>" +
-    rows +
-    '</main><script type="application/octet-stream" id="lean-source">' +
-    encoded +
-    "</script></html>"
-  );
-}
-export function recover(doc: string): string {
-  const m = doc.match(
-    /<script type="application\/octet-stream" id="lean-source">([0-9a-f]*)<\/script>/,
-  );
-  if (!m || m[1].length % 2) throw Error("Invalid source payload");
-  return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
-    Uint8Array.from(m[1].match(/../g) ?? [], (x) => parseInt(x, 16)),
-  );
 }

@@ -109,3 +109,12 @@ for (const [s, pattern] of [
     assert.match(tex, pattern);
     katex.renderToString(tex, { throwOnError: true });
   });
+
+test("preview keeps one row per line and escapes source", async () => {
+  const {renderRows} = await import("../dist/core.js");
+  const rows = renderRows("theorem t : x^2 = y := by\n\n  -- <script>\n", x=>katex.renderToString(x));
+  assert.equal(rows.match(/class="line"/g).length,3);
+  assert.match(rows,/class="katex"/);
+  assert.match(rows,/&lt;script&gt;/);
+  assert.doesNotMatch(rows,/<script/);
+});

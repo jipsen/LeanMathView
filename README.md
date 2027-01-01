@@ -1,8 +1,18 @@
 # LeanMathView
 
-Read Lean 4 proofs as mathematics in a printable, offline HTML page. This v0.1.0 development version runs locally with Node 22 and KaTeX. Lean and Mathlib are optional.
+Read Lean 4 proofs as mathematics in a printable, offline HTML page. This v0.2.0 development version runs locally with Node 22 and KaTeX. Lean and Mathlib are optional.
 
-## Try it
+## VS Code live preview
+
+Download the LeanMathView-VSIX artifact from a successful GitHub Actions run and unzip it. In VS Code 1.96 or later, run **Extensions: Install from VSIX…** and select LeanMathView.vsix. No terminal or separate Node installation is needed for the installed extension.
+
+Open a .lean file and run **LeanMathView: Open Mathematical Preview** from the Command Palette. The preview follows the active Lean editor and updates after 150 ms of idle time, including unsaved edits. Scroll in the source to move the preview. Click a preview line to jump back to that source line. The mapping is line-level. Select text in the preview to copy it without navigating.
+
+Search Settings for LeanMathView to change logic, proof keywords, typeclass prose or proof-ending squares. Defaults are mixed logic, mathematical keywords and both optional features off. The extension runs locally and uses the same renderer as the CLI. It redraws the entire document on edits, so large files may update more slowly.
+
+To build the installer from a clean checkout, run `npm ci`, `npm test` and `npx --yes @vscode/vsce@3.6.0 package -o LeanMathView.vsix`.
+
+## Try the command line
 
 ```sh
 npm ci
@@ -28,7 +38,7 @@ The renderer maps lines to UTF-16 source offsets. It recognizes simple declarati
 
 ## Scope and testing
 
-This is a syntax-based reading aid. Check the Lean source for scope, custom operators and overloaded notation. Multiline terms, comments, quoted syntax, complex binders and unsupported applications can prevent typesetting. Keyword replacements and block boundaries are heuristic. No proof checking or VS Code extension is included.
+This is a syntax-based reading aid. Check the Lean source for scope, custom operators and overloaded notation. Multiline terms, comments, quoted syntax, complex binders and unsupported applications can prevent typesetting. Keyword replacements and block boundaries are heuristic. The preview does not check proofs.
 
 Run `node tests/benchmark.mjs path/to/file.lean ...` after building. It checks KaTeX rendering, contiguous line text and exact UTF-8 recovery. Counts are lines with a typeset expression, not a semantic accuracy score.
 

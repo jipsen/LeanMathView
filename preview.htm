@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; font-src {{source}}; style-src {{source}} 'unsafe-inline'; script-src 'nonce-{{nonce}}'">
+<link rel="stylesheet" href="{{css}}">
+<style>
+body{padding:1.4rem 1rem 45vh;font:18px/1.75 Georgia,serif;color:var(--vscode-editor-foreground);background:var(--vscode-editor-background)}
+.line{white-space:pre-wrap;overflow-wrap:anywhere;min-height:1.3em;cursor:pointer;padding-left:.7em;border-left:3px solid transparent}
+.line:hover{background:var(--vscode-list-hoverBackground)}
+.active{border-color:var(--vscode-focusBorder);background:var(--vscode-editor-lineHighlightBackground)}
+.katex{font-size:1.05em}.qed{float:right}
+</style>
+<main></main>
+<script nonce="{{nonce}}">
+const api=acquireVsCodeApi(), main=document.querySelector('main');
+let uri,version;
+window.addEventListener('message',({data})=>{
+  const same=uri===data.uri;
+  if(typeof data.rows==='string'){
+    uri=data.uri; version=data.version;
+    main.innerHTML=data.rows;
+  }
+  if(Number.isInteger(data.top)){
+    main.children[data.top]?.scrollIntoView({block:'start'});
+  }
+  if(Number.isInteger(data.line)){
+    main.querySelector('.active')?.classList.remove('active');
+    const row=main.children[data.line];
+    row?.classList.add('active');
+    if(!same||!data.rows)row?.scrollIntoView({block:'nearest'});
+  }
+});
+main.addEventListener('click',event=>{
+  const row=event.target.closest('.line');
+  if(row && !window.getSelection()?.toString())
+    api.postMessage({uri,version,line:Array.prototype.indexOf.call(main.children,row)});
+});
+api.postMessage({ready:true});
+</script>
+</html>
