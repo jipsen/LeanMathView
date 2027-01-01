@@ -1,14 +1,42 @@
 # LeanMathView
 
-Deterministic mathematical typesetting for Lean 4. Development preview of v0.1.0.
+Read Lean 4 proofs as mathematics in a printable, offline HTML page. This v0.1.0 development version runs locally with Node 22 and KaTeX. Lean and Mathlib are optional.
+
+## Try it
 
 ```sh
-npm install
+npm ci
 npm test
-node dist/cli.js render Example.lean example.html
+node dist/cli.js render Example.lean example.html mixed math --prose --qed
 node dist/cli.js recover example.html recovered.lean
+cmp Example.lean recovered.lean
 ```
 
-Optional render arguments: `mixed|symbolic|english` and `math|lean`. Defaults: mixed and math. English adds untyped quantifier words. Source ranges are UTF-16 offsets; HTML embeds the original UTF-8 source. No Lean runtime is needed.
+Open example.html in a browser. Use Print to save a PDF. Choose a fresh output path since the CLI replaces existing output. HTML includes the full original source, even comments. Recovery extracts that source and ignores presentation edits.
 
-The restricted parser handles isolated formula lines only; unknown syntax is preserved literally. It does not resolve custom notation or verify Lean semantics. Typeclass prose, full declaration parsing, Mathlib benchmarks, proof block formatting and VS Code integration are pending. Do not treat the preview as a proof checker.
+## Reading styles
+
+After the output filename, choose the logical style and then the proof keyword style.
+
+- `mixed math` is the default. For example, `a ≤ b ⊓ c ↔ a ≤ b ∧ a ≤ c` displays as **a ≤ b ∧ c iff a ≤ b and a ≤ c**.
+- `symbolic lean` keeps the logical symbols and Lean keywords.
+- `english math` also spells out quantifiers. Arrows remain arrows.
+- Append `--prose` to display simple assumptions such as [L is a lattice].
+- Append `--qed` for optional squares at inferred proof boundaries. These are typographic marks and do not indicate successful verification.
+
+The renderer maps lines to UTF-16 source offsets. It recognizes simple declaration conclusions, isolated formulas, typed quantifiers, single-letter applications, roots, fractions, powers, indexed sums and products. Edit src/notation.ts to extend the dictionaries and rebuild with npm run build.
+
+## Scope and testing
+
+This is a syntax-based reading aid. Check the Lean source for scope, custom operators and overloaded notation. Multiline terms, comments, quoted syntax, complex binders and unsupported applications can prevent typesetting. Keyword replacements and block boundaries are heuristic. No proof checking or VS Code extension is included.
+
+Run `node tests/benchmark.mjs path/to/file.lean ...` after building. It checks KaTeX rendering, contiguous line text and exact UTF-8 recovery. Counts are lines with a typeset expression, not a semantic accuracy score.
+
+| Mathlib v4.24.0 module | Initial version | This PR |
+|---|---:|---:|
+| Algebra.Group.Basic | 0 | 106 |
+| Analysis.Calculus.Deriv.Basic | 0 | 4 |
+| Data.Set.Basic | 0 | 81 |
+| Order.Lattice | 3 | 114 |
+
+Apache-2.0. Generated pages embed KaTeX fonts and CSS.
