@@ -32,11 +32,13 @@ This is a syntax-based reading aid. Check the Lean source for scope, custom oper
 
 Run `node tests/benchmark.mjs path/to/file.lean ...` after building. It checks KaTeX rendering, contiguous line text and exact UTF-8 recovery. Counts are lines with a typeset expression, not a semantic accuracy score.
 
-| Mathlib v4.24.0 module | Initial version | This PR |
+CI uses Lean 4.37.1 and Mathlib v4.37.1 as the reference pair. It checks Mathlib's toolchain against `tests/lean-toolchain` and renders the four source files below without invoking Lean. The test pin does not change your project toolchain.
+
+| Mathlib v4.37.1 module | Initial renderer | Current renderer |
 |---|---:|---:|
-| Algebra.Group.Basic | 0 | 106 |
+| Algebra.Group.Basic | 0 | 108 |
 | Analysis.Calculus.Deriv.Basic | 0 | 4 |
-| Data.Set.Basic | 0 | 81 |
-| Order.Lattice | 3 | 114 |
+| Data.Set.Basic | 0 | 95 |
+| Order.Lattice | 2 | 33 |
 
 Apache-2.0. Generated pages embed KaTeX fonts and CSS.

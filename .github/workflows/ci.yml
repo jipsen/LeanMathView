@@ -13,3 +13,14 @@ jobs:
       - run: node dist/cli.js render Example.lean example.html
       - run: node dist/cli.js recover example.html recovered.lean
       - run: cmp Example.lean recovered.lean
+      - name: Check Mathlib source compatibility
+        run: |
+          pin=$(cat tests/lean-toolchain)
+          url="https://raw.githubusercontent.com/leanprover-community/mathlib4/${pin##*:}"
+          mkdir samples
+          curl -fsSL --retry 3 "$url/lean-toolchain" -o samples/lean-toolchain
+          cmp tests/lean-toolchain samples/lean-toolchain
+          for mod in Algebra/Group/Basic Analysis/Calculus/Deriv/Basic Data/Set/Basic Order/Lattice; do
+            curl -fsSL --retry 3 "$url/Mathlib/$mod.lean" -o "samples/${mod//\//_}.lean"
+          done
+          node tests/benchmark.mjs samples/*.lean
