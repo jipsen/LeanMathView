@@ -33,3 +33,16 @@ example (x y z : ℝ) : x / (y / z) = x / (y / z) := by
 
 example : (fun (x : ℝ) (y : ℝ) => max x y) = (fun x y => max x y) := by
   rfl
+
+example (xs ys : List Nat) :
+    List.length (xs ++ ys) = List.length xs + List.length ys := by
+  simp
+
+example (X : Type) (s : Set X) : {x : X | x ∈ s} = s := by
+  rfl
+
+example (a b : ℕ) : Nat.gcd a b ∣ a := by
+  exact Nat.gcd_dvd_left a b
+
+example (s : Set ℝ) : interior s ⊆ closure s := by
+  exact interior_subset.trans subset_closure

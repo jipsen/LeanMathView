@@ -28,6 +28,7 @@ jobs:
         run: |
           npx --yes @vscode/vsce@3.6.0 package -o LeanMathView.vsix
           unzip -p LeanMathView.vsix extension/node_modules/katex/dist/katex.js > /dev/null
+          unzip -p LeanMathView.vsix extension/notation/LeanNotation.json | cmp notation/LeanNotation.json -
       - uses: actions/upload-artifact@v4
         with:
           name: LeanMathView-VSIX

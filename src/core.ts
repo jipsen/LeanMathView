@@ -131,7 +131,11 @@ export function fragments(source: string, options: Options = {}): Fragment[] {
       const prefix = prose(keyword(left.slice(0, split)));
       // Let the expression parser decide. A second token allowlist here
       // would silently exclude new notations from standalone lines.
-      const latex = math(candidate, options.logic);
+      const latex = math(
+        candidate,
+        options.logic,
+        split > 0 || (declaration && !named),
+      );
       if (latex) {
         f.before = indent + prefix + (prefix ? " " : "");
         f.latex = latex;
