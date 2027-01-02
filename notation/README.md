@@ -5,10 +5,10 @@
 | Pack | Entries | Purpose |
 |---|---:|---|
 | core | 173 | Basic vocabulary, logic and structures. Includes the two guarded residuals. |
-| mathlib | 89 | Mathlib names and symbolic layouts. Use group for subjects like analysis, sets and linear algebra. |
-| universalAlgebra | 635 | Vocabulary reserved for the Equational adapter. |
+| mathlib | 107 | Mathlib names and symbolic layouts. Use group for subjects like analysis, sets and linear algebra. |
+| universalAlgebra | 635 | Equational vocabulary with 465 eligible named patterns. |
 
-The 897 entries are catalogue records. They include 667 macro identities imported from [Voc.lean](https://github.com/jipsen/Lean-LaTeX-translator/blob/main/equational/tool/Voc.lean) via the initial LeanNotation proposal. Some of those are general enough to live in core or mathlib. Keep the original macro, pattern and source fields even when moving a rule. Preserve the two stable IDs lattice.ld and lattice.rd in core. The type guard prevents treating an arbitrary function named ld or rd as a residual.
+The 915 entries are catalogue records. They include 667 macro identities imported from [Voc.lean](https://github.com/jipsen/Lean-LaTeX-translator/blob/main/equational/tool/Voc.lean) via the initial LeanNotation proposal. Some of those are general enough to live in core or mathlib. Keep the original macro, pattern and source fields even when moving a rule. Preserve the two stable IDs lattice.ld and lattice.rd in core. The type guard prevents treating an arbitrary function named ld or rd as a residual.
 
 ## Adding a named function
 
@@ -30,9 +30,9 @@ Use the actual JSON file for exact forms. Argument slots refer to parsed terms. 
 
 ## Dispatch and limits
 
-- syntax (207 entries) supplies atoms, fixed arity prefix calls and operators. Operator IDs begin with op. Their precedence and associativity govern grouping. Prefix forms have a name and space-separated slots. The parser handles delimiters and special syntax separately. Extra spellings requiring new tokenization need a parser change.
-- adapter (671 entries) requires an explicit parser layout or a future vocabulary matcher. Supported layouts include binders, sets, tuples, higher-order applications, negated relations and finite powers. An @node entry describes slots supplied by a structural matcher. An @voc entry retains the original Equational pattern. The 635 domain-specific records do not participate in automatic matching.
-- types (19 entries) remains disabled. A later semantic adapter must establish each guard. Until then an arrow remains an arrow and ordinary equality remains equality.
+- syntax (225 entries) supplies atoms, fixed arity prefix calls and operators. Operator IDs begin with op. Their precedence and associativity govern grouping. Prefix forms have a name and space-separated slots. The parser handles delimiters and special syntax separately. Extra spellings requiring new tokenization need a parser change.
+- adapter (671 entries) requires an explicit parser layout or the vocabulary matcher. Supported layouts include binders, sets, tuples, higher-order applications, negated relations and finite powers. An @node entry describes slots supplied by a structural matcher. An @voc entry retains the original Equational pattern. The matcher in src/context.ts accepts unique qualified UniversalAlgebra heads with simple explicit slots, each present in the output. It skips patterns requiring extra context. Simple open statements enable short names inside declaration headers. Check for local overloads when reading these previews.
+- types (19 entries) uses lexical hints for semantic.implies, semantic.propEq, semantic.indexed and semantic.indexed2. The other guards remain inactive. See tests/context.mjs for examples and fallback behavior.
 - styles selects a display convention. variants describes compact, indexed or partially applied forms. Not every variant is active. The parser still owns variable-length grouping and some typography. Multi-letter names are recognized inside formula contexts. Unsupported expressions can remain Lean text.
 - The original numeric precedence, tight, on, extra, pattern, words and macro metadata may help a later reader. Visible formulas are not uniquely invertible. HTML recovery uses the embedded Lean source. A future PDF round trip should retain rule IDs, original input forms and omitted information.
 

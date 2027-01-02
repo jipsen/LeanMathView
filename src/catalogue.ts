@@ -1,6 +1,9 @@
 import { readFileSync } from "node:fs";
 export type Style = "mixed" | "symbolic" | "english";
 export interface Rule {
+  pattern?: string;
+  extra?: string;
+  on?: string;
   id: string;
   pack: string;
   requires: "syntax" | "types" | "adapter";

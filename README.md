@@ -1,6 +1,6 @@
 # LeanMathView
 
-Read Lean 4 proofs as mathematics in a printable, offline HTML page. This v0.4.0 development version runs locally with Node 22 and KaTeX. Lean and Mathlib are optional.
+Read Lean 4 proofs as mathematics in a printable, offline HTML page. This v0.5.0 development version runs locally with Node 22 and KaTeX. Lean and Mathlib are optional.
 
 ## VS Code live preview
 
@@ -31,13 +31,18 @@ After the output filename, choose the logical style and then the proof keyword s
 - `mixed math` is the default. For example, `a ≤ b ⊓ c ↔ a ≤ b ∧ a ≤ c` displays as **a ≤ b ∧ c ⇔ a ≤ b and a ≤ c**.
 In mathematical keyword mode, Lean’s `example` appears as **Lemma** without a name. **Proof.** begins a new visual line. Simple symbols from recognized formulas are typeset in the same declaration’s binders and proof steps. Matching is lexical and skips qualified identifiers and lines with comments or strings.
 - `symbolic lean` keeps the logical symbols and Lean keywords.
-- `english math` also spells out quantifiers. Arrows remain arrows.
+- `english math` also spells out quantifiers.
 - Append `--prose` to display simple assumptions such as [L is a lattice].
 - Append `--qed` for optional squares at inferred proof boundaries. These are typographic marks and do not indicate successful verification.
 
-## Mathematical notation in v0.4.0
+## Mathematical notation in v0.5.0
 
-The CLI and extension share [LeanNotation.json](notation/LeanNotation.json). The [catalogue guide](notation/README.md) explains how to add a translation. The core and Mathlib packs provide the active vocabulary. Type-dependent rules and the Universal Algebra adapter are reserved for later work.
+The CLI and extension share [LeanNotation.json](notation/LeanNotation.json). The [catalogue guide](notation/README.md) explains how to add a translation. The Mathlib pack adds 18 applications including `derivWithin f s x`, `ContinuousOn f s`, `Function.Injective f` and `Subgroup.center G`.
+
+- In theorem, lemma and example statements, explicit `(P Q : Prop)` binders let the preview show `P → Q` as P ⇒ Q and `P = Q` as P ⇔ Q. This displays logical equivalence for proposition equality. Ordinary arrows and equalities keep their meaning.
+- With `(A : I → Type)`, `A i` appears as Aᵢ. Two indices and families of sets or finsets also work. Simple section variables are inherited until `end`. Local binders take priority. Tactics and expressions containing nested binders skip these hints.
+- `UniversalAlgebra.Term S X` displays as $\mathrm{Tm}_S(X)$. In statements after `open UniversalAlgebra`, the shorter `Term S X` works too. Matching uses names and argument counts only.
+- Consecutive lines of a declaration conclusion can form one formula if they parse together through `:=` within 16 nonempty formula lines. Comments and blank lines interrupt joining. Selecting any of those lines in VS Code highlights the combined row. Clicking it returns to the first line of the formula.
 
 New examples include `Membership.mem S x`, `List.length xs`, `Fin n → A`, `Nat.gcd m n`, `Matrix.transpose M`, `Subgroup.closure S`, `⨆ i, A i`, and `{x : A | P x}`. For direct checks see [tests/catalogue.mjs](tests/catalogue.mjs). Keywords and typeclass descriptions remain separate from formula notation.
 
@@ -66,15 +71,15 @@ Applications support named and qualified functions in formula contexts, as well 
 
 This is a syntax-based reading aid. Check the Lean source for scope, custom operators and overloaded notation. Multiline terms, comments, quoted syntax, complex binders and unsupported applications can prevent typesetting. Keyword replacements and block boundaries are heuristic. The preview does not check proofs.
 
-Run `node tests/benchmark.mjs path/to/file.lean ...` after building. It checks KaTeX rendering, contiguous line text and exact UTF-8 recovery. Counts are lines with a typeset expression, not a semantic accuracy score.
+Run `node tests/benchmark.mjs path/to/file.lean ...` after building. It checks KaTeX rendering, contiguous line text and exact UTF-8 recovery. Counts measure preview rows containing a formula. They do not measure semantic accuracy.
 
 CI uses Lean 4.37.1 and Mathlib v4.37.1 as the reference pair. It checks Mathlib's toolchain against `tests/lean-toolchain` and renders the four source files below without invoking Lean. The test pin does not change your project toolchain.
 
-| Mathlib v4.37.1 module | v0.3.0 | v0.4.0 |
+| Mathlib v4.37.1 module | v0.4.0 | v0.5.0 |
 |---|---:|---:|
-| Algebra.Group.Basic | 160 | 178 |
-| Analysis.Calculus.Deriv.Basic | 7 | 98 |
-| Data.Set.Basic | 107 | 212 |
-| Order.Lattice | 36 | 56 |
+| Algebra.Group.Basic | 178 | 181 |
+| Analysis.Calculus.Deriv.Basic | 98 | 98 |
+| Data.Set.Basic | 212 | 212 |
+| Order.Lattice | 56 | 58 |
 
 Apache-2.0. Generated pages embed KaTeX fonts and CSS.

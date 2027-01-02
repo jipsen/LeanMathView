@@ -1,3 +1,4 @@
+import { Scopes } from "./context.js";
 import { keywords, classes } from "./notation.js";
 
 export interface Options {
@@ -7,6 +8,7 @@ export interface Options {
   keywords?: "lean" | "math";
 }
 export interface Fragment {
+  line: number;
   start: number;
   end: number;
   source: string;
@@ -21,6 +23,10 @@ const own = (o: object, k: string) => Object.hasOwn(o, k);
 import { math, simpleName, type Style } from "./math.js";
 export { math, type Style };
 export function fragments(source: string, options: Options = {}): Fragment[] {
+  const scopes = new Scopes();
+  let lineNumber = 0;
+  // Only join declaration conclusions ending at a visible assignment.
+  let pending: { first: number; prefix: string; parts: string[] } | undefined;
   let names: Set<string> | undefined;
   let proofIndent = "";
   let declaration = false,
@@ -32,6 +38,7 @@ export function fragments(source: string, options: Options = {}): Fragment[] {
     inString = false;
   for (const line of source.match(/[^\n]*\n|[^\n]+$/g) ?? []) {
     const f: Fragment = {
+      line: lineNumber++,
       start: offset,
       end: offset + line.length,
       source: line,
@@ -57,6 +64,7 @@ export function fragments(source: string, options: Options = {}): Fragment[] {
         j++;
       } else if (line[j] === '"') inString = true;
     }
+    if (!safe) pending = undefined;
     if (safe) {
       const body = line.trim(),
         indent = line.match(/^[ \t]*/)![0];
@@ -124,22 +132,59 @@ export function fragments(source: string, options: Options = {}): Fragment[] {
           }
         }
       }
-      const candidate = left.slice(split).trim();
+      const ctx = scopes.visit(body, named, declaration, split);
+      let candidate = left.slice(split).trim();
       // A visual line break inside the same source row preserves editor offsets.
       const gap =
         isProof && mathMode ? (left ? "\n" : "") + proofIndent : undefined;
       const prefix = prose(keyword(left.slice(0, split)));
       // Let the expression parser decide. A second token allowlist here
       // would silently exclude new notations from standalone lines.
-      const latex = math(
+      let latex = math(
         candidate,
         options.logic,
         split > 0 || (declaration && !named),
+        ctx,
       );
+      let before = indent + prefix + (prefix ? " " : "");
+      if (!declaration || named || split || !body) pending = undefined;
+      if (
+        declaration &&
+        candidate &&
+        (split || !named) &&
+        !pending &&
+        assignment < 0 &&
+        !/^[({\[].*:.+[)}\]]$/.test(candidate)
+      ) {
+        pending = { first: out.length, prefix: before, parts: [] };
+      }
+      if (pending) {
+        if (candidate) pending.parts.push(candidate);
+        if (pending.parts.length > 16) pending = undefined;
+        else if (assignment >= 0) {
+          if (pending.parts.length > 1) {
+            const combined = pending.parts.join(" ");
+            const joined = math(combined, options.logic, true, ctx);
+            if (joined) {
+              const first = out[pending.first];
+              f.start = first.start;
+              f.line = first.line;
+              f.source = source.slice(f.start, f.end);
+              out.length = pending.first;
+              before = pending.prefix;
+              candidate = combined;
+              latex = joined;
+            }
+          }
+          pending = undefined;
+        }
+      }
       if (latex) {
-        f.before = indent + prefix + (prefix ? " " : "");
+        f.before = before;
         f.latex = latex;
-        f.after = tail ? (gap ?? " ") + tail : "";
+        f.after = tail
+          ? (gap !== undefined && !left ? "\n" + gap : (gap ?? " ")) + tail
+          : "";
         for (const token of candidate.match(identifiers) ?? []) {
           if (simpleName(token)) names?.add(token);
         }
@@ -248,7 +293,11 @@ export function renderRows(
       content = content.replace(/\r?\n$/, "");
       if (f.qed) content += ' <span class="qed">□</span>';
       return (
-        '<div class="line" data-start="' +
+        '<div class="line" data-count="' +
+        f.source.trimEnd().split("\n").length +
+        '" data-line="' +
+        f.line +
+        '" data-start="' +
         f.start +
         '" data-end="' +
         f.end +

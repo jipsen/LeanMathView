@@ -1,4 +1,11 @@
-import { catalogue, format, variant, type Style } from "./catalogue.js";
+import { resolveUA, semantic, type Context } from "./context.js";
+import {
+  substitute,
+  catalogue,
+  format,
+  variant,
+  type Style,
+} from "./catalogue.js";
 export type { Style };
 const { atoms, operators, calls } = catalogue;
 const own = (o: object, k: string) => Object.hasOwn(o, k);
@@ -30,11 +37,19 @@ export function math(
   s: string,
   style: Style = "mixed",
   allowNames = false,
+  context?: Context,
 ): string | undefined {
   const ts: string[] =
     s.match(
       /=>|::|\+\+|\/\/|⁻¹'|''|⁻¹|[\p{L}\p{Nd}₀-₉_]+(?:\.[\p{L}_][\p{L}\p{Nd}_]*)*'*|[^\s]/gu,
     ) ?? [];
+  // Suppress scope hints under binders until we can prove shadowing safe.
+  if (
+    ts.some((t) =>
+      ["∀", "∃", "fun", "λ", "∑", "∏", "⨆", "⨅", "⨁", "⨂", "{"].includes(t),
+    )
+  )
+    context = undefined;
   let i = 0;
   function eat(t: string) {
     if (ts[i] !== t) return false;
@@ -70,10 +85,15 @@ export function math(
       (simpleName(t) || generic(t) || /^\d+$/.test(t) || t === "(" || t === "{")
     );
   }
-  function apply(name: string, min: number) {
+  function apply(name: string, min: number, raw?: string) {
     if (min >= 100) return name;
     const args: string[] = [];
     while (startsArg(ts[i])) args.push(argument());
+    const kind = raw && context?.variables.get(raw);
+    if (kind === "family" && args.length === 1)
+      return semantic("indexed", name, ...args);
+    if (kind === "family2" && args.length === 2)
+      return semantic("indexed2", name, ...args);
     if (args.length === 1 && args[0] === "()")
       return use("basic.unitApp", name);
     if (
@@ -85,11 +105,17 @@ export function math(
     return args.length ? use("node.application", name, args.join(", ")) : name;
   }
   function expr(min = 0): string {
+    const startToken = i;
     const t = ts[i++];
     if (!t) throw Error();
     let a: string;
     const call = calls.get(t);
-    if (t === "ULift" && eat(".") && eat("{")) {
+    const ua = resolveUA(t, context);
+    if (ua && min < 100) {
+      const args = Array.from({ length: ua.arity }, () => argument());
+      a = substitute(ua.tex, args);
+      if ((ua.precedence ?? 100) < 100) a = "(" + a + ")";
+    } else if (t === "ULift" && eat(".") && eat("{")) {
       const level = argument();
       need("}");
       a = use("basic.lift", level, argument());
@@ -259,8 +285,14 @@ export function math(
     } else if (t === "Sigma" || t === "ULift") throw Error();
     else if (call && !(own(atoms, t) && !startsArg(ts[i]))) {
       const args: string[] = [];
-      for (const slot of call.order) args[slot - 1] = argument();
-      a = use(call.rule.id, ...args);
+      for (const slot of call.order) {
+        if (t === "derivWithin" && slot === 3 && !startsArg(ts[i])) break;
+        args[slot - 1] = argument();
+      }
+      a =
+        t === "derivWithin" && args.length === 2
+          ? "\\operatorname{derivWithin}(" + args.join(",") + ")"
+          : use(call.rule.id, ...args);
       if (t === "Fin" && min <= 25 && eat("→")) {
         const start = i,
           body = expr(25);
@@ -279,7 +311,7 @@ export function math(
           ? use("node.constant", t.replaceAll("_", "\\_"))
           : undefined);
       if (!name) throw Error();
-      a = apply(name, min);
+      a = apply(name, min, t);
     }
     while (i < ts.length) {
       if (min <= 95 && eat("⁻¹")) {
@@ -302,8 +334,22 @@ export function math(
       i++;
       const ring = op === "⊗" && eat("[") ? expr() : "";
       if (ring) need("]");
+      const rhsStart = i;
       const b = expr(rule.precedence! + (rule.assoc === "right" ? 0 : 1));
-      if (ring) a = use("basic.tensor", ring, a, b);
+      if (
+        (op === "→" || op === "=") &&
+        rhsStart === startToken + 2 &&
+        i === rhsStart + 1 &&
+        context?.variables.get(t) === "prop" &&
+        context.variables.get(ts[rhsStart]) === "prop"
+      ) {
+        a = semantic(op === "→" ? "implies" : "propEq", a, b);
+        if (
+          op === "=" &&
+          (min > 20 || ts[i] === "∧" || ts[i] === "∨" || ts[i] === "→")
+        )
+          a = "(" + a + ")";
+      } else if (ring) a = use("basic.tensor", ring, a, b);
       else
         a = use(
           rule.id,

@@ -46,3 +46,12 @@ example (a b : ℕ) : Nat.gcd a b ∣ a := by
 
 example (s : Set ℝ) : interior s ⊆ closure s := by
   exact interior_subset.trans subset_closure
+
+example (P Q : Prop) :
+    (P ∧ Q) ↔
+    (Q ∧ P) := by
+  exact and_comm
+
+example (I : Type) (A : I → Type) (i : I) : A i → A i := by
+  intro x
+  exact x

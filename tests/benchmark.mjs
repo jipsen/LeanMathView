@@ -10,5 +10,11 @@ for (const path of process.argv.slice(2)) {
   for (const f of formulas)
     katex.renderToString(f.latex, { throwOnError: true, trust: false });
   assert.equal(recover(html(source, (x) => katex.renderToString(x))), source);
-  console.log(path, lines.length, "lines,", formulas.length, "formula lines");
+  console.log(
+    path,
+    source.split("\n").length - Number(source.endsWith("\n")),
+    "lines,",
+    formulas.length,
+    "formula rows",
+  );
 }
