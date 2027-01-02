@@ -13,19 +13,27 @@ body{padding:1.4rem 1rem 45vh;font:18px/1.75 Georgia,serif;color:var(--vscode-ed
 <main></main>
 <script nonce="{{nonce}}">
 const api=acquireVsCodeApi(), main=document.querySelector('main');
-let uri,version;
+let uri,version,rows=[];
+function indexRows(){
+  rows=[];
+  for(const row of main.children){
+    const start=Number(row.dataset.line);
+    for(let i=0;i<Number(row.dataset.count);i++)rows[start+i]=row;
+  }
+
+}
 window.addEventListener('message',({data})=>{
   const same=uri===data.uri;
   if(typeof data.rows==='string'){
     uri=data.uri; version=data.version;
-    main.innerHTML=data.rows;
+    main.innerHTML=data.rows;indexRows();
   }
   if(Number.isInteger(data.top)){
-    main.children[data.top]?.scrollIntoView({block:'start'});
+    rows[data.top]?.scrollIntoView({block:'start'});
   }
   if(Number.isInteger(data.line)){
     main.querySelector('.active')?.classList.remove('active');
-    const row=main.children[data.line];
+    const row=rows[data.line];
     row?.classList.add('active');
     if(!same||!data.rows)row?.scrollIntoView({block:'nearest'});
   }
@@ -33,7 +41,7 @@ window.addEventListener('message',({data})=>{
 main.addEventListener('click',event=>{
   const row=event.target.closest('.line');
   if(row && !window.getSelection()?.toString())
-    api.postMessage({uri,version,line:Array.prototype.indexOf.call(main.children,row)});
+    api.postMessage({uri,version,line:Number(row.dataset.line)});
 });
 api.postMessage({ready:true});
 </script>
